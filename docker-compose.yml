@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  order-tracking-service:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://mongodb:27017/order-tracking
+      - KAFKA_BROKERS=kafka:9092
+      - KAFKA_CLIENT_ID=order-tracking-service
+      - KAFKA_GROUP_ID=tracking-events-group
+      - KAFKA_TOPIC=tracking-events
+      - CARRIERS_API_URL=http://api.carriers.com.br/client
+      - CARRIERS_API_TOKEN=${CARRIERS_API_TOKEN}
+      - TRACKING_INTERVAL_MINUTES=30
+      - MAX_RETRIES=3
+      - LOG_LEVEL=info
+    depends_on:
+      - mongodb
+      - kafka
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:6.0
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=order-tracking
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_HOST://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: true
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
